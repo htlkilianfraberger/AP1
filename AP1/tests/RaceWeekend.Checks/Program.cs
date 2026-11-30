@@ -13,7 +13,7 @@ var fixture = new OpenF1Fixture();
 var service = new RaceWeekendService(new HttpClient(fixture), new ApiResultCache(memory));
 
 var seasons = await service.GetSeasonsAsync();
-Check(seasons.Min() == 2023 && seasons.Max() == DateTime.UtcNow.Year, "Only OpenF1 seasons from 2023 are offered.");
+Check(seasons.Min() == 1950 && seasons.Max() == DateTime.UtcNow.Year, "Calendar offers archived seasons from 1950 onward.");
 var races = await service.GetSeasonAsync(2025);
 var race = races.Single();
 Check(race.CircuitKey == 10 && race.CircuitId == "albert_park", "OpenF1 circuit metadata maps to the local track identity.");

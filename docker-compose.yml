@@ -4,5 +4,116 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "8080:8080"
+      - "127.0.0.1:${AP1_PORT:-8081}:8080"
+    environment:
+      OpenF1__BaseUrl: http://openf1-gateway:8000/v1/
+    depends_on:
+      openf1-gateway:
+        condition: service_healthy
     restart: unless-stopped
+
+  openf1-api:
+    build:
+      context: .
+      dockerfile: docker/openf1.Dockerfile
+    command: ["uvicorn", "openf1.services.query_api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      MONGO_CONNECTION_STRING: mongodb://mongo:27017
+      OPENF1_BASE_URL: http://openf1-api:8000/
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+    restart: unless-stopped
+
+  openf1-gateway:
+    build:
+      context: .
+      dockerfile: docker/openf1.Dockerfile
+    command: ["uvicorn", "docker.local_gateway:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      MONGO_CONNECTION_STRING: mongodb://mongo:27017
+      OPENF1_UPSTREAM: http://openf1-api:8000
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      openf1-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+    restart: unless-stopped
+
+  openf1-schedule:
+    build:
+      context: .
+      dockerfile: docker/openf1.Dockerfile
+    command: ["python", "docker/sync_schedule.py"]
+    environment:
+      MONGO_CONNECTION_STRING: mongodb://mongo:27017
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:8
+    volumes:
+      - openf1-mongo:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  openf1-tools:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: docker/openf1.Dockerfile
+    entrypoint: ["python"]
+    command: ["--version"]
+    environment:
+      MONGO_CONNECTION_STRING: mongodb://mongo:27017
+      OPENF1_BASE_URL: http://openf1-api:8000/
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  openf1-live:
+    profiles: ["live"]
+    build:
+      context: .
+      dockerfile: docker/openf1.Dockerfile
+    command: ["python", "-m", "openf1.services.ingestor_livetiming.real_time.app"]
+    environment:
+      MONGO_CONNECTION_STRING: mongodb://mongo:27017
+      OPENF1_BASE_URL: http://openf1-api:8000/
+      OPENF1_MQTT_URL: mqtt
+      OPENF1_MQTT_PORT: 1883
+      OPENF1_MQTT_USERNAME: openf1
+      OPENF1_MQTT_PASSWORD: openf1
+      OPENF1_MQTT_NO_TLS: "true"
+    depends_on:
+      openf1-api:
+        condition: service_healthy
+      mqtt:
+        condition: service_started
+
+  mqtt:
+    profiles: ["live"]
+    image: eclipse-mosquitto:2.0.22
+    volumes:
+      - openf1-mqtt:/mosquitto/data
+      - ./openf1/mqtt-config:/mosquitto/config:ro
+
+volumes:
+  openf1-mongo:
+  openf1-mqtt:

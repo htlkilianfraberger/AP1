@@ -185,7 +185,7 @@ public sealed class Fixture : HttpMessageHandler
         RequestPaths.Enqueue(path);
         object data = path switch
         {
-            var p when p.StartsWith("/v1/meetings") => new object[] {
+            var p when p.StartsWith("/meetings") => new object[] {
                 new { meeting_name="First Grand Prix", location="First", country_name="Austria",
                     circuit_short_name="First Circuit", date_start="2023-03-01T12:00:00Z", is_cancelled=false } },
             var p when p.StartsWith("/sessions") => EmptySeason ? Array.Empty<object>() : new object[] {

@@ -2,13 +2,14 @@ using System.Text.Json.Serialization;
 
 namespace AP1.Services;
 
-public sealed class OpenF1Service(HttpClient httpClient, ApiResultCache? cache = null)
+public sealed class OpenF1Service(HttpClient httpClient, ApiResultCache? cache = null, JolpicaArchiveService? jolpica = null)
 {
-    private const int FirstSupportedSeason = 2023;
+    private const int FirstSupportedSeason = 1950;
 
     public Task<DriverChampionshipStandingResult> GetCurrentDriverChampionshipAsync(int year, CancellationToken cancellationToken = default, bool forceRefresh = false)
     {
         if (year < FirstSupportedSeason || year > DateTime.UtcNow.Year) throw new ArgumentOutOfRangeException(nameof(year));
+        if (year < 2023 && jolpica is not null) return jolpica.GetDriverStandingsAsync(year, forceRefresh);
         if (cache is not null && forceRefresh)
             return cache.RefreshAsync($"driver-championship:{year}", ApiResultCache.LifetimeForSeason(year),
                 token => LoadDriverChampionshipAsync(year, token), cancellationToken);
@@ -78,12 +79,14 @@ public sealed class OpenF1Service(HttpClient httpClient, ApiResultCache? cache =
             }
         }
 
-        return new DriverChampionshipStandingResult(null, []);
+        return jolpica is null ? new DriverChampionshipStandingResult(null, [])
+            : await jolpica.GetDriverStandingsAsync(year);
     }
 
     public Task<TeamChampionshipStandingResult> GetCurrentTeamChampionshipAsync(int year, CancellationToken cancellationToken = default, bool forceRefresh = false)
     {
         if (year < FirstSupportedSeason || year > DateTime.UtcNow.Year) throw new ArgumentOutOfRangeException(nameof(year));
+        if (year < 2023 && jolpica is not null) return jolpica.GetTeamStandingsAsync(year, forceRefresh);
         if (cache is not null && forceRefresh)
             return cache.RefreshAsync($"team-championship:{year}", ApiResultCache.LifetimeForSeason(year),
                 token => LoadTeamChampionshipAsync(year, token), cancellationToken);
@@ -145,7 +148,8 @@ public sealed class OpenF1Service(HttpClient httpClient, ApiResultCache? cache =
                 sessions.Count(s => !s.IsCancelled && s.SessionName == "Race"),
                 sessions.Where(s => !s.IsCancelled && s.SessionName == "Race" && s.DateStart > DateTimeOffset.UtcNow).OrderBy(s => s.DateStart).FirstOrDefault(), statsAvailable);
         }
-        return new TeamChampionshipStandingResult(null, []);
+        return jolpica is null ? new TeamChampionshipStandingResult(null, [])
+            : await jolpica.GetTeamStandingsAsync(year);
     }
 
     private async Task<List<T>> GetSeasonDataAsync<T>(string path, CancellationToken cancellationToken, HashSet<int>? raceKeys = null)
@@ -189,7 +193,8 @@ public sealed class OpenF1Service(HttpClient httpClient, ApiResultCache? cache =
 public sealed record DriverChampionshipStandingResult(
     OpenF1Session? Session,
     IReadOnlyList<DriverChampionshipStanding> Standings,
-    int CompletedRaces = 0, int TotalRaces = 0, OpenF1Session? NextRace = null, bool StatisticsAvailable = false);
+    int CompletedRaces = 0, int TotalRaces = 0, OpenF1Session? NextRace = null, bool StatisticsAvailable = false,
+    string Source = "OpenF1-Daten");
 
 public sealed record DriverChampionshipStanding(
     int Position,
@@ -214,7 +219,7 @@ public sealed record OpenF1RaceResult
     public string Label => Dsq ? "DSQ" : Dns ? "DNS" : Dnf ? "DNF" : Position?.ToString() ?? "–";
 }
 
-public sealed record TeamChampionshipStandingResult(OpenF1Session? Session, IReadOnlyList<TeamChampionshipStanding> Standings, int CompletedRaces = 0, int TotalRaces = 0, OpenF1Session? NextRace = null, bool StatisticsAvailable = false);
+public sealed record TeamChampionshipStandingResult(OpenF1Session? Session, IReadOnlyList<TeamChampionshipStanding> Standings, int CompletedRaces = 0, int TotalRaces = 0, OpenF1Session? NextRace = null, bool StatisticsAvailable = false, string Source = "OpenF1-Daten");
 public sealed record TeamChampionshipStanding(int Position, string TeamName, string TeamColour, decimal Points, decimal PointsGained, int PositionsGained, int? Wins, int? Podiums, IReadOnlyList<TeamRecentResult> RecentResults, string Drivers);
 public sealed record TeamRecentResult(string Label, string Description);
 public sealed record OpenF1TeamChampionship

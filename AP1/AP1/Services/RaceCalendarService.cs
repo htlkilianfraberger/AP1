@@ -7,8 +7,8 @@ namespace AP1.Services;
 
 public sealed class RaceCalendarService(HttpClient httpClient, ApiResultCache? cache = null)
 {
-    private const string OpenF1MeetingsUrl = "https://api.openf1.org/v1/meetings";
-    private const string OpenF1SessionsUrl = "https://api.openf1.org/v1/sessions";
+    private const string OpenF1MeetingsUrl = "meetings";
+    private const string OpenF1SessionsUrl = "sessions";
 
     public Task<IReadOnlyList<RaceCalendarMeeting>> GetSeasonMeetingsAsync(
         int year,

@@ -6,15 +6,32 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHttpClient();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ApiResultCache>();
+var openF1BaseUrl = builder.Configuration["OpenF1:BaseUrl"] ?? "http://localhost:8000/v1/";
+var openF1Uri = new Uri(openF1BaseUrl.EndsWith('/') ? openF1BaseUrl : openF1BaseUrl + "/");
+var jolpicaUri = new Uri(openF1Uri.GetLeftPart(UriPartial.Authority) + "/ergast/f1/");
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
-builder.Services.AddHttpClient<RaceCalendarService>();
-builder.Services.AddHttpClient<RaceWeekendService>(client => client.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddHttpClient<RaceCalendarService>(client => client.BaseAddress = openF1Uri);
+builder.Services.AddHttpClient<JolpicaArchiveService>(client =>
+{
+    client.BaseAddress = jolpicaUri;
+    client.Timeout = TimeSpan.FromSeconds(90);
+});
+builder.Services.AddHttpClient<RaceWeekendService>(client =>
+{
+    client.BaseAddress = openF1Uri;
+    client.Timeout = TimeSpan.FromSeconds(60);
+});
+builder.Services.AddHttpClient<RaceReplayService>(client =>
+{
+    client.BaseAddress = openF1Uri;
+    client.Timeout = TimeSpan.FromSeconds(120);
+});
 
 builder.Services.AddHttpClient<OpenF1Service>(client =>
 {
-    client.BaseAddress = new Uri("https://api.openf1.org/v1/");
+    client.BaseAddress = openF1Uri;
     client.Timeout = TimeSpan.FromSeconds(60);
 });
 

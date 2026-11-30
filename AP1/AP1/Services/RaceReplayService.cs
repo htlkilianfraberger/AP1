@@ -5,8 +5,7 @@ using System.Text.Json.Serialization;
 namespace AP1.Services;
 
 /// <summary>
-/// Loads historical OpenF1 race events and replays them against a simulated clock.
-/// Historical OpenF1 data is public, so this service needs no API key.
+/// Loads locally stored OpenF1 race events and replays them against a simulated clock.
 /// </summary>
 public sealed class RaceReplayService(HttpClient httpClient)
 {

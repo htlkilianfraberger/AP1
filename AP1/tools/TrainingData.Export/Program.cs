@@ -11,7 +11,8 @@ if (args.Length < 2 || !int.TryParse(args[0], out var year) || year < 2023 || ye
     return 1;
 }
 var output = Path.GetFullPath(args[1]);
-using var client = new HttpClient { BaseAddress = new Uri("https://api.openf1.org/v1/"), Timeout = TimeSpan.FromSeconds(30) };
+var baseUrl = Environment.GetEnvironmentVariable("OPENF1_BASE_URL") ?? "http://localhost:8000/v1/";
+using var client = new HttpClient { BaseAddress = new Uri(baseUrl.EndsWith('/') ? baseUrl : baseUrl + "/"), Timeout = TimeSpan.FromSeconds(30) };
 async Task<List<T>> Fetch<T>(string path)
 {
     for (var attempt = 0; attempt < 3; attempt++)

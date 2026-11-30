@@ -6,7 +6,7 @@ Run from the repository root:
 dotnet run --project AP1/tools/TrainingData.Export -- 2026 data/training
 ```
 
-The tool exports one driver row per race entry and one team row per race with a classified team finish. It uses OpenF1 race sessions from 2023 onward and writes UTF-8 CSV files. No API key is required for historical data.
+The tool exports one driver row per race entry and one team row per race with a classified team finish. It reads the local OpenF1 API at `http://localhost:8000/v1/` by default (`OPENF1_BASE_URL` overrides this) and writes UTF-8 CSV files. Export requires the relevant race and championship data to have been imported into MongoDB first.
 
 The CSV files live in the repository's `data/training` directory, so they can be committed and pushed. Export each season from 2023 through the current year into that directory. For the current year, only completed races with published data are included. Re-run the current year when new race results become available.
 

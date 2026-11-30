@@ -1,0 +1,3 @@
+[submodule "openf1"]
+	path = openf1
+	url = https://github.com/br-g/openf1.git

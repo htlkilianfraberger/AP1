@@ -6,26 +6,33 @@ using System.Text.Json.Serialization;
 
 namespace AP1.Services;
 
-/// <summary>Formula 1 schedules, classifications and circuit statistics from OpenF1 (2023+).</summary>
-public sealed class RaceWeekendService(HttpClient http, ApiResultCache cache)
+/// <summary>Formula 1 schedules and results from local OpenF1 and cached Jolpica history.</summary>
+public sealed class RaceWeekendService(HttpClient http, ApiResultCache cache, JolpicaArchiveService? jolpica = null)
 {
-    private const string Api = "https://api.openf1.org/v1/";
     private const int OpenF1FirstSeason = 2023;
+    private const int FirstSeason = 1950;
     private static readonly SemaphoreSlim RequestGate = new(1, 1);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public Task<List<int>> GetSeasonsAsync() => Task.FromResult(
-        Enumerable.Range(OpenF1FirstSeason, Math.Max(1, DateTime.UtcNow.Year - OpenF1FirstSeason + 1))
+        Enumerable.Range(FirstSeason, Math.Max(1, DateTime.UtcNow.Year - FirstSeason + 1))
             .Reverse().ToList());
 
     public Task<IReadOnlyList<RaceWeekend>> GetSeasonAsync(int year, bool refresh = false)
     {
-        if (year < OpenF1FirstSeason || year > DateTime.UtcNow.Year) throw new ArgumentOutOfRangeException(nameof(year));
+        if (year < FirstSeason || year > DateTime.UtcNow.Year) throw new ArgumentOutOfRangeException(nameof(year));
+        if (year < OpenF1FirstSeason)
+            return jolpica?.GetSeasonAsync(year, refresh) ?? Task.FromResult<IReadOnlyList<RaceWeekend>>([]);
         return Cached<IReadOnlyList<RaceWeekend>>($"weekends:{year}", ApiResultCache.LifetimeForSeason(year), refresh,
-            token => ReadOpenF1SeasonAsync(year, token));
+            async token =>
+            {
+                var races = await ReadOpenF1SeasonAsync(year, token);
+                return races.Count > 0 || jolpica is null ? races : await jolpica.GetSeasonAsync(year, refresh);
+            });
     }
 
     public Task<IReadOnlyList<WeekendClassification>> GetResultsAsync(RaceWeekend race, bool refresh = false) =>
+        race.MeetingKey == 0 && jolpica is not null ? jolpica.GetResultsAsync(race, refresh) :
         Cached<IReadOnlyList<WeekendClassification>>($"weekend-results:{race.Year}:{race.Round}",
             ApiResultCache.LifetimeForSeason(race.Year), refresh, async token =>
             {
@@ -37,7 +44,7 @@ public sealed class RaceWeekendService(HttpClient http, ApiResultCache cache)
                     var rows = await ReadOpenF1ResultsAsync(session, token);
                     if (rows.Count > 0) tables.Add(new(name, key == "Qualifying", rows));
                 }
-                return tables;
+                return tables.Count > 0 || jolpica is null ? tables : await jolpica.GetResultsAsync(race, refresh);
             });
 
     public Task<CircuitHistory> GetHistoryAsync(RaceWeekend race, bool refresh = false) =>
@@ -142,7 +149,7 @@ public sealed class RaceWeekendService(HttpClient http, ApiResultCache cache)
     {
         try
         {
-            using var document = await ReadAsync($"{Api}{path}", token);
+            using var document = await ReadAsync(new Uri(http.BaseAddress ?? new Uri("http://localhost:8000/v1/"), path).ToString(), token);
             return JsonSerializer.Deserialize<List<T>>(document.RootElement.GetRawText(), JsonOptions) ?? [];
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
