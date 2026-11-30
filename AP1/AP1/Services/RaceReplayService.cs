@@ -51,7 +51,6 @@ public sealed class RaceReplayService(HttpClient httpClient)
             null,
             JsonSerializer.Serialize(position))));
 
-        await Task.Delay(TimeSpan.FromMilliseconds(300), cancellationToken);
         var intervals = await GetAsync<List<OpenF1Interval>>(
             $"intervals?session_key={sessionKey}", cancellationToken) ?? [];
         events.AddRange(intervals.Select(interval => new RaceReplayEvent(
@@ -66,7 +65,6 @@ public sealed class RaceReplayService(HttpClient httpClient)
             null,
             JsonSerializer.Serialize(interval))));
 
-        await Task.Delay(TimeSpan.FromMilliseconds(300), cancellationToken);
         var raceControl = await GetAsync<List<OpenF1RaceControl>>(
             $"race_control?session_key={sessionKey}", cancellationToken) ?? [];
         events.AddRange(raceControl.Select(message => new RaceReplayEvent(

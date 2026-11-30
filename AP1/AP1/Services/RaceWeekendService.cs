@@ -11,7 +11,6 @@ public sealed class RaceWeekendService(HttpClient http, ApiResultCache cache, Jo
 {
     private const int OpenF1FirstSeason = 2023;
     private const int FirstSeason = 1950;
-    private static readonly SemaphoreSlim RequestGate = new(1, 1);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public Task<List<int>> GetSeasonsAsync() => Task.FromResult(
@@ -178,28 +177,18 @@ public sealed class RaceWeekendService(HttpClient http, ApiResultCache cache, Jo
     {
         for (var attempt = 0; ; attempt++)
         {
-            await RequestGate.WaitAsync(token);
-            HttpResponseMessage response;
-            try
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.UserAgent.ParseAdd("AP1-F1Dashboard/1.0");
+            using var response = await http.SendAsync(request, token);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt < 2)
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.UserAgent.ParseAdd("AP1-F1Dashboard/1.0");
-                response = await http.SendAsync(request, token);
-                await Task.Delay(350, token);
+                var delay = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(2);
+                if (delay > TimeSpan.FromSeconds(15)) response.EnsureSuccessStatusCode();
+                await Task.Delay(delay, token);
+                continue;
             }
-            finally { RequestGate.Release(); }
-            using (response)
-            {
-                if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt < 2)
-                {
-                    var delay = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(2);
-                    if (delay > TimeSpan.FromSeconds(15)) response.EnsureSuccessStatusCode();
-                    await Task.Delay(delay, token);
-                    continue;
-                }
-                response.EnsureSuccessStatusCode();
-                return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(token), cancellationToken: token);
-            }
+            response.EnsureSuccessStatusCode();
+            return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(token), cancellationToken: token);
         }
     }
 

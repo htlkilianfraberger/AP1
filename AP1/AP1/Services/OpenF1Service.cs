@@ -30,7 +30,15 @@ public sealed class OpenF1Service(HttpClient httpClient, ApiResultCache? cache =
             foreach (var latestRaceSession in completed.AsEnumerable().Reverse())
             {
                 var championship = await httpClient.GetFromJsonAsync<List<OpenF1DriverChampionship>>($"championship_drivers?session_key={latestRaceSession.SessionKey}", cancellationToken) ?? [];
-                if (championship.Count == 0) continue;
+                if (championship.Count == 0)
+                {
+                    if (jolpica is not null && latestRaceSession == completed[^1])
+                    {
+                        var fallback = await jolpica.GetDriverStandingsAsync(year);
+                        if (fallback.Standings.Count > 0) return fallback;
+                    }
+                    continue;
+                }
 
                 var races = completed.Where(s => s.DateStart <= latestRaceSession.DateStart).ToList();
                 var raceKeys = races.Select(r => r.SessionKey).ToHashSet();
@@ -102,9 +110,16 @@ public sealed class OpenF1Service(HttpClient httpClient, ApiResultCache? cache =
         var completed = sessions.Where(s => !s.IsCancelled && s.SessionName == "Race" && s.DateEnd < DateTimeOffset.UtcNow).OrderBy(s => s.DateStart).ToList();
         foreach (var race in completed.AsEnumerable().Reverse())
         {
-            await Task.Delay(350, cancellationToken);
             var teams = await httpClient.GetFromJsonAsync<List<OpenF1TeamChampionship>>($"championship_teams?session_key={race.SessionKey}", cancellationToken) ?? [];
-            if (teams.Count == 0) continue;
+            if (teams.Count == 0)
+            {
+                if (jolpica is not null && race == completed[^1])
+                {
+                    var fallback = await jolpica.GetTeamStandingsAsync(year);
+                    if (fallback.Standings.Count > 0) return fallback;
+                }
+                continue;
+            }
             var races = completed.Where(s => s.DateStart <= race.DateStart).ToList();
             var range = $"session_key%3E={races.Min(s => s.SessionKey)}&session_key%3C={races.Max(s => s.SessionKey)}";
             // Fetch the season in two batches; use session keys to exclude practice, qualifying and sprints.
@@ -158,7 +173,6 @@ public sealed class OpenF1Service(HttpClient httpClient, ApiResultCache? cache =
         {
             for (var attempt = 0; ; attempt++)
             {
-            await Task.Delay(100, cancellationToken);
                 using var response = await httpClient.GetAsync(path, cancellationToken);
                 if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests && attempt < 2)
                 {
