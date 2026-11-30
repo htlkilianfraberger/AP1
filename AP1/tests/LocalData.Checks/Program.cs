@@ -25,4 +25,4 @@ if (currentTeams.Standings.Count == 0)
 
 Console.WriteLine($"PASS: 1950 calendar ({oldSeason.Count}), results and driver standings; " +
                   $"2022 team standings ({oldTeams.Standings.Count}); " +
-                  $"{DateTime.UtcNow.Year} team standings ({currentTeams.Standings.Count}, {currentTeams.Source}).");
+                  $"{DateTime.UtcNow.Year} team standings ({currentTeams.Standings.Count}).");

@@ -75,7 +75,7 @@ public sealed class JolpicaArchiveService(HttpClient http, ApiResultCache cache)
         {
             using var document = await ReadAsync($"{year}/driverStandings.json?limit=100", token);
             var list = Items(Path(document.RootElement, "MRData", "StandingsTable", "StandingsLists")).FirstOrDefault();
-            if (list.ValueKind == JsonValueKind.Undefined) return new DriverChampionshipStandingResult(null, [], Source: "Jolpica-Daten (lokal gespeichert)");
+            if (list.ValueKind == JsonValueKind.Undefined) return new DriverChampionshipStandingResult(null, []);
             var races = await GetSeasonAsync(year);
             var completed = Number(list, "round");
             var standings = Items(Path(list, "DriverStandings")).Select(row =>
@@ -89,7 +89,7 @@ public sealed class JolpicaArchiveService(HttpClient http, ApiResultCache cache)
                     0, 0, null, Number(row, "wins"), null, []);
             }).ToList();
             return new DriverChampionshipStandingResult(Session(races, completed), standings, completed,
-                races.Count, Session(races, completed + 1), false, "Jolpica-Daten (lokal gespeichert)");
+                races.Count, Session(races, completed + 1), false);
         });
 
     public Task<TeamChampionshipStandingResult> GetTeamStandingsAsync(int year, bool refresh = false) =>
@@ -97,7 +97,7 @@ public sealed class JolpicaArchiveService(HttpClient http, ApiResultCache cache)
         {
             using var document = await ReadAsync($"{year}/constructorStandings.json?limit=100", token);
             var list = Items(Path(document.RootElement, "MRData", "StandingsTable", "StandingsLists")).FirstOrDefault();
-            if (list.ValueKind == JsonValueKind.Undefined) return new TeamChampionshipStandingResult(null, [], Source: "Jolpica-Daten (lokal gespeichert)");
+            if (list.ValueKind == JsonValueKind.Undefined) return new TeamChampionshipStandingResult(null, []);
             var races = await GetSeasonAsync(year);
             var completed = Number(list, "round");
             var standings = Items(Path(list, "ConstructorStandings")).Select(row =>
@@ -107,7 +107,7 @@ public sealed class JolpicaArchiveService(HttpClient http, ApiResultCache cache)
                     Decimal(row, "points"), 0, 0, Number(row, "wins"), null, [], "");
             }).ToList();
             return new TeamChampionshipStandingResult(Session(races, completed), standings, completed,
-                races.Count, Session(races, completed + 1), false, "Jolpica-Daten (lokal gespeichert)");
+                races.Count, Session(races, completed + 1), false);
         });
 
     private async Task<JsonDocument> ReadAsync(string path, CancellationToken token)

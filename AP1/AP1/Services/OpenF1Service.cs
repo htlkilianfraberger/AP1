@@ -193,8 +193,7 @@ public sealed class OpenF1Service(HttpClient httpClient, ApiResultCache? cache =
 public sealed record DriverChampionshipStandingResult(
     OpenF1Session? Session,
     IReadOnlyList<DriverChampionshipStanding> Standings,
-    int CompletedRaces = 0, int TotalRaces = 0, OpenF1Session? NextRace = null, bool StatisticsAvailable = false,
-    string Source = "OpenF1-Daten");
+    int CompletedRaces = 0, int TotalRaces = 0, OpenF1Session? NextRace = null, bool StatisticsAvailable = false);
 
 public sealed record DriverChampionshipStanding(
     int Position,
@@ -219,7 +218,7 @@ public sealed record OpenF1RaceResult
     public string Label => Dsq ? "DSQ" : Dns ? "DNS" : Dnf ? "DNF" : Position?.ToString() ?? "–";
 }
 
-public sealed record TeamChampionshipStandingResult(OpenF1Session? Session, IReadOnlyList<TeamChampionshipStanding> Standings, int CompletedRaces = 0, int TotalRaces = 0, OpenF1Session? NextRace = null, bool StatisticsAvailable = false, string Source = "OpenF1-Daten");
+public sealed record TeamChampionshipStandingResult(OpenF1Session? Session, IReadOnlyList<TeamChampionshipStanding> Standings, int CompletedRaces = 0, int TotalRaces = 0, OpenF1Session? NextRace = null, bool StatisticsAvailable = false);
 public sealed record TeamChampionshipStanding(int Position, string TeamName, string TeamColour, decimal Points, decimal PointsGained, int PositionsGained, int? Wins, int? Podiums, IReadOnlyList<TeamRecentResult> RecentResults, string Drivers);
 public sealed record TeamRecentResult(string Label, string Description);
 public sealed record OpenF1TeamChampionship

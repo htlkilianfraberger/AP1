@@ -270,24 +270,9 @@ h1:focus {
     filter:invert(1);
 }
 
-.updated,.data-status {
+.updated {
     font-size:12px;
     color:var(--muted);
-}
-
-.data-status {
-    display:flex;
-    align-items:center;
-    gap:8px;
-    border-left:1px solid var(--line);
-    padding-left:18px;
-}
-
-.data-status i {
-    width:7px;
-    height:7px;
-    border-radius:50%;
-    background:#38d990;
 }
 
 .podium {
@@ -966,10 +951,6 @@ td strong,.points {
     }
     .load-error-retry {
         margin-left:42px;
-    }
-    .data-status {
-        border:0;
-        padding-left:0;
     }
     .updated {
         font-size:10px;
