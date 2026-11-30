@@ -48,35 +48,49 @@ public sealed class RaceWeekendService(HttpClient http, ApiResultCache cache, Jo
             });
 
     public Task<CircuitHistory> GetHistoryAsync(RaceWeekend race, bool refresh = false) =>
-        Cached($"circuit-history:{race.CircuitKey}", TimeSpan.FromHours(24), refresh, async token =>
+        Cached($"circuit-history:{race.CircuitId}", TimeSpan.FromHours(6), refresh, async token =>
         {
-            if (race.CircuitKey <= 0) return new CircuitHistory(null, null, [], [], null);
-            var sessions = (await GetAsync<OpenF1CalendarSession>($"sessions?circuit_key={race.CircuitKey}", token))
-                .Where(s => !s.IsCancelled && s.DateStart < DateTimeOffset.UtcNow
-                    && s.SessionName is "Race" or "Qualifying").ToList();
-            if (sessions.Count == 0) return new CircuitHistory(null, null, [], [], null);
-            var query = SessionQuery(sessions.Select(s => s.SessionKey));
-            var resultsTask = GetAsync<OpenF1Classification>($"session_result?{query}", token);
-            var driversTask = GetAsync<OpenF1Driver>($"drivers?{query}", token);
-            var lapsTask = GetAsync<OpenF1Lap>($"laps?{query}", token);
-            await Task.WhenAll(resultsTask, driversTask, lapsTask);
-            var results = await resultsTask;
-            var drivers = await driversTask;
-            var laps = await lapsTask;
-            var sessionByKey = sessions.ToDictionary(s => s.SessionKey);
-            var driverNames = drivers.GroupBy(d => d.DriverNumber).ToDictionary(g => g.Key,
-                g => g.OrderByDescending(d => d.SessionKey).First().FullName ?? $"Fahrer #{g.Key}");
-            var winners = Leaders(results.Where(r => r.Position == 1 && sessionByKey.GetValueOrDefault(r.SessionKey)?.SessionName == "Race"), sessionByKey, driverNames);
-            var poles = Leaders(results.Where(r => r.Position == 1 && sessionByKey.GetValueOrDefault(r.SessionKey)?.SessionName == "Qualifying"), sessionByKey, driverNames);
-            var circuitLaps = laps.Where(l => l.LapDuration is > 0 && sessionByKey.ContainsKey(l.SessionKey)).Select(l =>
-                new CircuitLap(driverNames.GetValueOrDefault(l.DriverNumber, $"Fahrer #{l.DriverNumber}"),
-                    sessionByKey[l.SessionKey].Year.ToString(), FormatLap(l.LapDuration!.Value), l.LapDuration.Value,
-                    sessionByKey[l.SessionKey].SessionName == "Race" ? "Rennen" : "Qualifying")).ToList();
-            var raceLaps = circuitLaps.Where(l => l.Session == "Rennen").ToList();
-            return new CircuitHistory(circuitLaps.OrderBy(l => l.Seconds).FirstOrDefault(),
-                raceLaps.OrderBy(l => l.Seconds).FirstOrDefault(), winners, poles,
-                sessions.Where(s => s.SessionName == "Race").Select(s => s.Year).DefaultIfEmpty().Min() is var first && first > 0 ? first.ToString() : null);
+            var local = await ReadOpenF1HistoryAsync(race, token);
+            if (jolpica is null || string.IsNullOrWhiteSpace(race.CircuitId)) return local;
+            var archive = await jolpica.GetCircuitHistoryAsync(race.CircuitId, refresh);
+            static CircuitLap? Faster(CircuitLap? first, CircuitLap? second) => first is null ? second
+                : second is null || first.Seconds <= second.Seconds ? first : second;
+            return new CircuitHistory(Faster(local.FastestLap, archive.FastestLap),
+                Faster(local.FastestRaceLap, archive.FastestRaceLap),
+                archive.Wins.Count > 0 ? archive.Wins : local.Wins,
+                archive.Poles.Count > 0 ? archive.Poles : local.Poles,
+                archive.FirstYear ?? local.FirstYear);
         });
+
+    private async Task<CircuitHistory> ReadOpenF1HistoryAsync(RaceWeekend race, CancellationToken token)
+    {
+        if (race.CircuitKey <= 0) return new CircuitHistory(null, null, [], [], null);
+        var sessions = (await GetAsync<OpenF1CalendarSession>($"sessions?circuit_key={race.CircuitKey}", token))
+            .Where(s => !s.IsCancelled && s.DateStart < DateTimeOffset.UtcNow
+                && s.SessionName is "Race" or "Qualifying").ToList();
+        if (sessions.Count == 0) return new CircuitHistory(null, null, [], [], null);
+        var query = SessionQuery(sessions.Select(s => s.SessionKey));
+        var resultsTask = GetAsync<OpenF1Classification>($"session_result?{query}", token);
+        var driversTask = GetAsync<OpenF1Driver>($"drivers?{query}", token);
+        var lapsTask = GetAsync<OpenF1Lap>($"laps?{query}", token);
+        await Task.WhenAll(resultsTask, driversTask, lapsTask);
+        var results = await resultsTask;
+        var drivers = await driversTask;
+        var laps = await lapsTask;
+        var sessionByKey = sessions.ToDictionary(s => s.SessionKey);
+        var driverNames = drivers.GroupBy(d => d.DriverNumber).ToDictionary(g => g.Key,
+            g => g.OrderByDescending(d => d.SessionKey).First().FullName ?? $"Fahrer #{g.Key}");
+        var winners = Leaders(results.Where(r => r.Position == 1 && sessionByKey.GetValueOrDefault(r.SessionKey)?.SessionName == "Race"), sessionByKey, driverNames);
+        var poles = Leaders(results.Where(r => r.Position == 1 && sessionByKey.GetValueOrDefault(r.SessionKey)?.SessionName == "Qualifying"), sessionByKey, driverNames);
+        var circuitLaps = laps.Where(l => l.LapDuration is > 0 && sessionByKey.ContainsKey(l.SessionKey)).Select(l =>
+            new CircuitLap(driverNames.GetValueOrDefault(l.DriverNumber, $"Fahrer #{l.DriverNumber}"),
+                sessionByKey[l.SessionKey].Year.ToString(), FormatLap(l.LapDuration!.Value), l.LapDuration.Value,
+                sessionByKey[l.SessionKey].SessionName == "Race" ? "Rennen" : "Qualifying")).ToList();
+        var raceLaps = circuitLaps.Where(l => l.Session == "Rennen").ToList();
+        return new CircuitHistory(circuitLaps.OrderBy(l => l.Seconds).FirstOrDefault(),
+            raceLaps.OrderBy(l => l.Seconds).FirstOrDefault(), winners, poles,
+            sessions.Where(s => s.SessionName == "Race").Select(s => s.Year).DefaultIfEmpty().Min() is var first && first > 0 ? first.ToString() : null);
+    }
 
     public Task<IReadOnlyList<CircuitMeetingImage>> GetCircuitImagesAsync(int year, bool refresh = false) =>
         Cached<IReadOnlyList<CircuitMeetingImage>>($"circuit-images:{year}", TimeSpan.FromHours(24), refresh, async token =>

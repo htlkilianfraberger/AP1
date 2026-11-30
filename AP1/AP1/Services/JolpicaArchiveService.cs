@@ -110,6 +110,89 @@ public sealed class JolpicaArchiveService(HttpClient http, ApiResultCache cache)
                 races.Count, Session(races, completed + 1), false);
         });
 
+    public Task<CircuitHistory> GetCircuitHistoryAsync(string circuitId, bool refresh = false)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(circuitId);
+        return refresh
+            ? cache.RefreshAsync($"jolpica-circuit-history:{circuitId}", TimeSpan.FromHours(6),
+                token => LoadCircuitHistoryAsync(circuitId, token))
+            : cache.GetOrLoadAsync($"jolpica-circuit-history:{circuitId}", TimeSpan.FromHours(6),
+                token => LoadCircuitHistoryAsync(circuitId, token));
+    }
+
+    private async Task<CircuitHistory> LoadCircuitHistoryAsync(string circuitId, CancellationToken token)
+    {
+        var circuit = Uri.EscapeDataString(circuitId);
+        var basePath = $"circuits/{circuit}";
+        var winners = await ReadRaceRowsAsync($"{basePath}/results/1.json", "Results", token);
+        var poleStarters = await ReadRaceRowsAsync($"{basePath}/grid/1/results.json", "Results", token);
+        var fastestRaceRows = await ReadRaceRowsAsync($"{basePath}/fastest/1/results.json", "Results", token);
+        var qualifying = await ReadRaceRowsAsync($"{basePath}/qualifying.json", "QualifyingResults", token);
+
+        var raceLaps = fastestRaceRows.Select(item => Lap(item.Race, item.Row,
+                Text(Path(item.Row, "FastestLap", "Time"), "time"), "Rennen"))
+            .Where(lap => lap is not null).Select(lap => lap!).ToList();
+        var qualifyingLaps = qualifying.SelectMany(item => new[] { "Q1", "Q2", "Q3" }
+                .Select(key => Lap(item.Race, item.Row, Text(item.Row, key), "Qualifying")))
+            .Where(lap => lap is not null).Select(lap => lap!).ToList();
+        var fastestRace = raceLaps.OrderBy(lap => lap.Seconds).FirstOrDefault();
+        var fastest = raceLaps.Concat(qualifyingLaps).OrderBy(lap => lap.Seconds).FirstOrDefault();
+        var firstYear = winners.Select(item => Number(item.Race, "season")).Where(year => year > 0)
+            .DefaultIfEmpty().Min();
+        return new CircuitHistory(fastest, fastestRace, Leaders(winners), Leaders(poleStarters),
+            firstYear > 0 ? firstYear.ToString(Invariant) : null);
+    }
+
+    private async Task<List<(JsonElement Race, JsonElement Row)>> ReadRaceRowsAsync(
+        string path, string rowName, CancellationToken token)
+    {
+        var rows = new List<(JsonElement Race, JsonElement Row)>();
+        const int pageSize = 100; // Jolpica currently caps a response at 100 rows.
+        for (var offset = 0; ; offset += pageSize)
+        {
+            using var document = await ReadAsync($"{path}?limit={pageSize}&offset={offset}", token);
+            var root = document.RootElement;
+            foreach (var race in Items(Path(root, "MRData", "RaceTable", "Races")))
+                foreach (var row in Items(Path(race, rowName)))
+                    rows.Add((race.Clone(), row.Clone()));
+            var total = Number(Path(root, "MRData"), "total");
+            if (offset + pageSize >= total) break;
+        }
+        return rows;
+    }
+
+    private static IReadOnlyList<CircuitLeader> Leaders(
+        IEnumerable<(JsonElement Race, JsonElement Row)> rows) => rows
+        .GroupBy(item => Text(Path(item.Row, "Driver"), "driverId"))
+        .Where(group => group.Key.Length > 0)
+        .Select(group => new CircuitLeader(DriverName(Path(group.First().Row, "Driver")), group.Count(),
+            string.Join(", ", group.Select(item => Number(item.Race, "season"))
+                .Where(year => year > 0).Distinct().Order())))
+        .OrderByDescending(leader => leader.Count).ThenBy(leader => leader.Driver).ToList();
+
+    private static CircuitLap? Lap(JsonElement race, JsonElement row, string time, string session)
+    {
+        var seconds = LapSeconds(time);
+        return seconds is null ? null : new CircuitLap(DriverName(Path(row, "Driver")),
+            Text(race, "season"), time, seconds.Value, session);
+    }
+
+    private static double? LapSeconds(string value)
+    {
+        var parts = value.Split(':');
+        if (parts.Length is < 2 or > 3) return null;
+        double total = 0;
+        foreach (var part in parts)
+        {
+            if (!double.TryParse(part, NumberStyles.AllowDecimalPoint, Invariant, out var number)) return null;
+            total = total * 60 + number;
+        }
+        return total > 0 ? total : null;
+    }
+
+    private static string DriverName(JsonElement driver) =>
+        (Text(driver, "givenName") + " " + Text(driver, "familyName")).Trim();
+
     private async Task<JsonDocument> ReadAsync(string path, CancellationToken token)
     {
         using var response = await http.GetAsync(path, token);
