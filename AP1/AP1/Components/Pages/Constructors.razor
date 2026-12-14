@@ -55,7 +55,7 @@ else
                     {
                         <tr style="--team: @team.TeamColour">
                             <td class="position">@team.Position</td>
-                            <td><div class="driver-cell"><TeamLogo TeamName="@team.TeamName" /><strong>@team.TeamName</strong></div></td>
+                            <td><div class="driver-cell"><TeamLogo TeamName="@team.TeamName" /><button class="detail-link" @onclick="() => _selectedTeam = _selectedTeam == team ? null : team" aria-expanded="@(_selectedTeam == team)">@team.TeamName</button></div></td>
                             <td><span class="team-dot" style="background: @team.TeamColour"></span>@team.Drivers</td>
                             <td class="points" title="@($"Punkte-Änderung: {Points(team.PointsGained)}")">@Points(team.Points)</td>
                             <td>@(team.Wins?.ToString() ?? "–")</td>
@@ -71,6 +71,18 @@ else
                     }
                 </tbody>
             </table></div>
+            @if (_selectedTeam is not null)
+            {
+                var team = _selectedTeam;
+                <div class="profile-modal-backdrop" @onclick="() => _selectedTeam = null">
+                <section class="profile-detail team-profile-modal" style="--team: @team.TeamColour" aria-label="Teamdetails" role="dialog" aria-modal="true" @onclick:stopPropagation="true">
+                    <div class="profile-heading"><TeamLogo TeamName="@team.TeamName" Large="true" /><div><p class="eyebrow">TEAMPROFIL · SAISON @_year</p><h3>@team.TeamName</h3><p>Platz @team.Position · Fahrer: @team.Drivers</p></div><button class="profile-close" @onclick="() => _selectedTeam = null" aria-label="Details schließen">×</button></div>
+                    <dl class="profile-stats"><div><dt>Meisterschaftspunkte</dt><dd>@Points(team.Points)</dd></div><div><dt>Punkte im letzten Rennen</dt><dd>@(team.PointsGained > 0 ? $"+{Points(team.PointsGained)}" : Points(team.PointsGained))</dd></div><div><dt>Siege</dt><dd>@(team.Wins?.ToString() ?? "Keine Daten")</dd></div><div><dt>Podien</dt><dd>@(team.Podiums?.ToString() ?? "Keine Daten")</dd></div><div><dt>Positionsänderung im letzten Rennen</dt><dd>@(team.PositionsGained > 0 ? $"↑ +{team.PositionsGained}" : team.PositionsGained < 0 ? $"↓ {team.PositionsGained}" : "–")</dd></div></dl>
+                    <div class="profile-form"><strong>Letzte fünf Rennen · bestes Teamergebnis</strong><div class="team-recent-results">@foreach (var result in team.RecentResults) { <span class="team-recent-result" title="@result.Description"><b>@result.Label</b><small>@result.Description</small></span> }</div></div>
+                    <p class="profile-note">Die Angaben beziehen sich auf die ausgewählte Saison und den oben angezeigten Datenstand.</p>
+                </section>
+                </div>
+            }
             @if (!FilteredTeams.Any()) { <p class="empty-search">Kein Team für „@_search“ gefunden.</p> }
             <footer class="table-footer">
                 <span>Stand: <SessionVenue Session="_result.Session" /> · @_result.Session?.DateStart.ToString("dd.MM.yyyy")</span>
@@ -140,6 +152,7 @@ else
     }
 
     private bool _requestActive;
+    private TeamChampionshipStanding? _selectedTeam;
     private IEnumerable<TeamChampionshipStanding> FilteredTeams => (_result?.Standings ?? [])
         .Where(t => string.IsNullOrWhiteSpace(_search) || $"{t.TeamName} {t.Drivers}".Contains(_search, StringComparison.OrdinalIgnoreCase))
         .OrderBy(t => _ascending ? t.Points : -t.Points).ThenBy(t => t.Position);

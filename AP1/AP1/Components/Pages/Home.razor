@@ -48,9 +48,29 @@ else
                 <thead><tr><th>Pos.</th><th>Fahrer</th><th>Team</th><th><button class="sort" @onclick="() => _ascending = !_ascending" title="Nach Punkten sortieren">Punkte <Icon Name="arrow-up-down" /></button></th><th>Siege</th><th>Podien</th><th>Letzte 5 Rennen</th><th>Trend</th></tr></thead>
                 <tbody>@foreach (var driver in FilteredDrivers)
                 {
-                    <tr style="--team: @driver.TeamColour"><td class="position">@driver.Position</td><td><div class="driver-cell"><DriverPortrait Driver="driver" /><strong>@Name(driver.DriverName)</strong></div></td><td><span class="team-dot" style="background: @driver.TeamColour"></span>@driver.TeamName</td><td class="points">@Points(driver.Points)</td><td>@(driver.Wins?.ToString() ?? "–")</td><td>@(driver.Podiums?.ToString() ?? "–")</td><td><div class="race-results">@foreach (var result in driver.RecentResults) { <span class="result result-@result">@result</span> }</div></td><td><span class="@(driver.PositionsGained > 0 ? "positive" : driver.PositionsGained < 0 ? "negative" : "muted")" title="Positionsänderung im letzten Rennen">@(driver.PositionsGained > 0 ? $"↑ +{driver.PositionsGained}" : driver.PositionsGained < 0 ? $"↓ {driver.PositionsGained}" : "–")</span></td></tr>
+                    <tr style="--team: @driver.TeamColour"><td class="position">@driver.Position</td><td><div class="driver-cell"><DriverPortrait Driver="driver" /><button class="detail-link" @onclick="() => _selectedDriver = _selectedDriver == driver ? null : driver" aria-expanded="@(_selectedDriver == driver)">@Name(driver.DriverName)</button></div></td><td><span class="team-dot" style="background: @driver.TeamColour"></span>@driver.TeamName</td><td class="points">@Points(driver.Points)</td><td>@(driver.Wins?.ToString() ?? "–")</td><td>@(driver.Podiums?.ToString() ?? "–")</td><td><div class="race-results">@foreach (var result in driver.RecentResults) { <span class="result result-@result">@result</span> }</div></td><td><span class="@(driver.PositionsGained > 0 ? "positive" : driver.PositionsGained < 0 ? "negative" : "muted")" title="Positionsänderung im letzten Rennen">@(driver.PositionsGained > 0 ? $"↑ +{driver.PositionsGained}" : driver.PositionsGained < 0 ? $"↓ {driver.PositionsGained}" : "–")</span></td></tr>
                 }</tbody>
             </table></div>
+            @if (_selectedDriver is not null)
+            {
+                var driver = _selectedDriver;
+                <div class="profile-modal-backdrop" @onclick="() => _selectedDriver = null">
+                <section class="profile-detail driver-profile-modal" style="--team: @driver.TeamColour" aria-label="Fahrerdetails" role="dialog" aria-modal="true" @onclick:stopPropagation="true">
+                    <div class="driver-profile-art">
+                        <DriverPortrait Driver="driver" Large="true" />
+                        <div class="driver-art-caption"><span>FAHRERPROFIL · @_year</span><h2>@Name(driver.DriverName)</h2><p>#@driver.DriverNumber · @driver.TeamName</p></div>
+                    </div>
+                    <div class="driver-profile-info">
+                        <button class="profile-close" @onclick="() => _selectedDriver = null" aria-label="Details schließen">×</button>
+                        <p class="eyebrow">SAISON @_year · PLATZ @driver.Position</p>
+                        <h3>Saison im Überblick</h3>
+                        <dl class="profile-stats"><div><dt>Meisterschaftspunkte</dt><dd>@Points(driver.Points)</dd></div><div><dt>Punkte im letzten Rennen</dt><dd>@(driver.PointsGained > 0 ? $"+{Points(driver.PointsGained)}" : Points(driver.PointsGained))</dd></div><div><dt>Siege</dt><dd>@(driver.Wins?.ToString() ?? "Keine Daten")</dd></div><div><dt>Podien</dt><dd>@(driver.Podiums?.ToString() ?? "Keine Daten")</dd></div><div><dt>Positionsänderung im letzten Rennen</dt><dd>@(driver.PositionsGained > 0 ? $"↑ +{driver.PositionsGained}" : driver.PositionsGained < 0 ? $"↓ {driver.PositionsGained}" : "–")</dd></div></dl>
+                        <div class="profile-form"><strong>Letzte Rennergebnisse</strong><div class="race-results">@foreach (var result in driver.RecentResults) { <span class="result result-@result">@result</span> }</div></div>
+                        <p class="profile-note">Die Angaben beziehen sich auf die ausgewählte Saison und den oben angezeigten Datenstand.</p>
+                    </div>
+                </section>
+                </div>
+            }
             @if (!FilteredDrivers.Any()) { <p class="empty-search">Keine Fahrer für „@_search“ gefunden.</p> }
             <footer class="table-footer">Stand: <SessionVenue Session="_result.Session" /> · @_result.Session?.DateStart.ToString("dd.MM.yyyy") @if (!_result.StatisticsAvailable) { <span>Rennstatistiken teilweise nicht verfügbar.</span> }</footer>
         </section>
@@ -75,6 +95,7 @@ else
     private ApiLoadError? _error;
     private DateTime? _updated;
     private int? _loadedYear;
+    private DriverChampionshipStanding? _selectedDriver;
     protected override async Task OnAfterRenderAsync(bool firstRender) { if (firstRender) { await LoadAsync(); StateHasChanged(); } }
     private Task LoadAsync() => LoadAsync(false);
     private Task RefreshAsync() => LoadAsync(true);

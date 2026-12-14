@@ -312,7 +312,7 @@ h1:focus {
     content:"";
     position:absolute;
     inset:0;
-    z-index:-1;
+    z-index:0;
     background:repeating-linear-gradient(110deg,transparent 0 75px,#ffffff05 75px 120px);
 }
 
@@ -519,6 +519,140 @@ td strong,.points {
     display:flex;
     align-items:center;
     gap:8px;
+}
+
+.detail-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #f5f6f8;
+    text-align: left;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.detail-link:hover,.detail-link:focus-visible { color: #ff666b; text-decoration: underline; }
+
+.profile-modal-backdrop {
+    position:fixed;
+    inset:0;
+    z-index:1000;
+    display:grid;
+    place-items:center;
+    padding:24px;
+    background:rgba(5,8,12,.78);
+    backdrop-filter:blur(4px);
+    animation:profile-backdrop-in .24s ease-out both;
+}
+.profile-detail {
+    position:relative;
+    width:min(900px,100%);
+    max-height:min(680px,90vh);
+    overflow:auto;
+    margin:0;
+    padding:28px;
+    border: 1px solid #343a43;
+    border-left: 4px solid var(--team);
+    border-radius: 10px;
+    background: #1b2026;
+    box-shadow:0 24px 80px #0009;
+}
+
+.profile-heading { display:flex; align-items:center; gap:16px; }
+.driver-profile-modal {
+    display:grid;
+    grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+    width:min(1180px,100%);
+    height:min(740px,88vh);
+    max-height:88vh;
+    overflow:hidden;
+    padding:0;
+    border:0;
+    border-radius:14px;
+    background:#10141c;
+    box-shadow:0 28px 100px #000b;
+    animation:profile-modal-in .42s cubic-bezier(.2,.8,.2,1) both;
+}
+.driver-profile-art {
+    position:relative;
+    min-width:0;
+    min-height:0;
+    overflow:hidden;
+    isolation:isolate;
+    background:linear-gradient(155deg,color-mix(in srgb,var(--team,#16c7a2) 76%,white),var(--team,#16c7a2) 56%,#080b11 100%);
+}
+.driver-profile-art::before {
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    background:linear-gradient(135deg,#ffffff22 0 1px,transparent 1px 48%),linear-gradient(0deg,#05070dbd,transparent 58%);
+    background-size:34px 34px,100% 100%;
+    content:"";
+}
+.driver-profile-art .portrait-large {
+    position:absolute;
+    right:-8%;
+    bottom:-2%;
+    z-index:1;
+    width:116%;
+    height:94%;
+    pointer-events:none;
+    transform-origin:bottom center;
+    animation:driver-portrait-in .65s cubic-bezier(.2,.8,.2,1) both;
+}
+.driver-profile-art .portrait-large img { object-fit:contain; object-position:center bottom; filter:drop-shadow(0 16px 24px #0006); }
+.driver-art-caption { position:absolute; right:22px; bottom:24px; left:24px; z-index:2; color:#fff; text-shadow:0 2px 12px #000c; }
+.driver-art-caption span { font-size:12px; font-weight:800; letter-spacing:1.6px; }
+.driver-art-caption h2 { margin:5px 0 0; font-size:clamp(28px,3vw,42px); line-height:1; }
+.driver-art-caption p { margin:8px 0 0; font-size:15px; font-weight:650; }
+.driver-profile-info { position:relative; z-index:2; align-self:stretch; overflow:auto; padding:58px 34px 30px; background:linear-gradient(145deg,#171c25,#10141c 72%); }
+.driver-profile-info .eyebrow { margin:0 0 8px; color:color-mix(in srgb,var(--team,#16c7a2) 65%,white); font-size:13px; font-weight:800; letter-spacing:1.5px; }
+.driver-profile-info h3 { margin:0; color:#fff; font-size:clamp(26px,3vw,38px); line-height:1.1; }
+.profile-heading .team-logo-large {
+    position:relative;
+    inset:auto;
+    z-index:auto;
+    width:76px;
+    height:76px;
+    flex-shrink:0;
+}
+.profile-heading h3 { margin:4px 0 7px; color:#fff; font-size:clamp(28px,3vw,42px); line-height:1.08; text-shadow:0 2px 14px #000; }
+.profile-heading h3 span,.profile-heading p { color:#e0e5ec; font-size:16px; }
+.profile-heading p { margin:0; }
+.profile-heading .eyebrow { color:#f0c4c6; font-size:13px; font-weight:700; letter-spacing:1.5px; text-shadow:0 2px 10px #000; }
+.profile-close { position:absolute; top:12px; right:14px; z-index:2; width:38px; height:38px; border:1px solid #59616c; border-radius:50%; background:transparent; color:#c1c7d0; font-size:27px; line-height:1; cursor:pointer; }
+.profile-close:hover,.profile-close:focus-visible { background:#343a43; color:#fff; }
+.profile-stats { position:relative; z-index:2; display:grid; grid-template-columns:repeat(2,minmax(135px,1fr)); gap:10px; max-width:100%; margin:24px 0; }
+.profile-stats div { padding:14px; border:1px solid #ffffff20; border-radius:9px; background:#15191fe8; box-shadow:0 8px 26px #0004; }
+.profile-stats dt { color:#d5dbe4; font-size:14px; line-height:1.35; }
+.profile-stats dd { margin:7px 0 0; color:#fff; font-size:24px; font-weight:750; }
+.profile-form { position:relative; z-index:2; display:flex; align-items:center; gap:14px; flex-wrap:wrap; max-width:100%; color:#fff; font-size:16px; }
+.profile-note { position:relative; z-index:2; max-width:100%; margin:18px 0 0; color:#c8d0db; font-size:13px; }
+.team-recent-results { display:flex; flex-wrap:wrap; gap:8px; }
+.team-recent-result { display:flex; flex-direction:column; gap:3px; min-width:90px; padding:8px 10px; border-radius:6px; background:#242a31; }
+.team-recent-result b { color:#f5f6f8; }
+.team-recent-result small { color:#aab2bd; }
+@keyframes profile-backdrop-in { from { opacity:0; } to { opacity:1; } }
+@keyframes profile-modal-in { from { opacity:0; transform:translateY(18px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+@keyframes driver-portrait-in { from { opacity:0; transform:translateX(42px) scale(.97); } to { opacity:1; transform:translateX(0) scale(1); } }
+@media(prefers-reduced-motion:reduce) {
+    .profile-modal-backdrop,.driver-profile-modal,.driver-profile-modal .portrait-large { animation:none; }
+}
+@media(max-width:650px) {
+    .profile-modal-backdrop { padding:12px; }
+    .profile-detail { padding:20px; }
+    .driver-profile-modal { grid-template-columns:1fr; grid-template-rows:minmax(220px,38%) minmax(0,1fr); width:100%; height:min(820px,94vh); min-height:570px; }
+    .driver-profile-art .portrait-large { right:-2%; width:78%; height:108%; }
+    .driver-profile-info { padding:24px 20px; }
+    .driver-profile-info .eyebrow { font-size:11px; }
+    .driver-profile-info h3 { font-size:26px; }
+    .profile-stats { max-width:100%; margin:16px 0; }
+    .profile-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .profile-stats dt { font-size:12px; }
+    .profile-stats dd { font-size:20px; }
+    .driver-art-caption { right:14px; bottom:14px; left:16px; }
+    .driver-art-caption h2 { font-size:28px; }
 }
 
 .team-dot {
